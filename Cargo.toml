@@ -1,0 +1,43 @@
+[package]
+name = "pkcs12-rs"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+legacy = ["pkcs12_builder/legacy"]
+
+[dependencies]
+# ASN.1 encoding/decoding and related support from RustCrypto community
+der = { version = "0.8.0", features = ["alloc", "derive", "oid", "pem"] }
+pem-rfc7468 = "1.0.0"
+cms = "0.3.0-pre.2"
+const-oid = { version = "0.10.2", features = ["db"] }
+pkcs5 = "0.8.0-rc.13"
+pkcs12 = "0.2.0-pre.0"
+x509-cert = { version = "0.3.0-rc.4", features = ["hazmat", "builder"] }
+
+pkcs12_builder = { git = "https://github.com/carl-wallace/pkcs12_builder" }
+
+# cryptography-related crates
+crypto-common = "0.2.0"
+
+# utility crates
+clap = { version = "4.5.60", features = ["derive"] }
+rand = "0.10.0"
+rpassword = "7.3.1"
+zeroize = { version = "1", features = ["alloc"] }
+clap-num = "1.2.0"
+
+[dev-dependencies]
+tempfile = "3"
+
+[patch.crates-io]
+cms    = { git = "https://github.com/RustCrypto/formats.git" }
+pkcs12 = { git = "https://github.com/RustCrypto/formats.git" }
+
+cbc          = { git = "https://github.com/RustCrypto/block-modes.git" }
+ctr          = { git = "https://github.com/RustCrypto/block-modes.git" }
+keccak       = { git = "https://github.com/RustCrypto/sponges.git" }
+sha3         = { git = "https://github.com/RustCrypto/hashes.git" }
+universal-hash = { git = "https://github.com/RustCrypto/traits.git" }
