@@ -706,7 +706,7 @@ dependencies = [
 [[package]]
 name = "pkcs12_builder"
 version = "0.1.1"
-source = "git+https://github.com/carl-wallace/pkcs12_builder#c4e254599ec3cd36824d9ab63f859b83023a6c98"
+source = "git+https://github.com/carl-wallace/pkcs12_builder?branch=api_mods#1e1011188058a2f1d8b805200c48cd7c38fb9e5e"
 dependencies = [
  "cbc",
  "cms",

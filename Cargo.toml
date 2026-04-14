@@ -17,7 +17,7 @@ pkcs5 = "0.8.0-rc.13"
 pkcs12 = "0.2.0-pre.0"
 x509-cert = { version = "0.3.0-rc.4", features = ["hazmat", "builder"] }
 
-pkcs12_builder = { git = "https://github.com/carl-wallace/pkcs12_builder" }
+pkcs12_builder = { git = "https://github.com/carl-wallace/pkcs12_builder", branch = "api_mods" }
 
 # cryptography-related crates
 crypto-common = "0.2.0"

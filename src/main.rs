@@ -17,9 +17,12 @@ use rand::Rng;
 use rand::rng;
 use zeroize::Zeroizing;
 
+use x509_cert::Certificate;
+
+use pkcs12::{AuthenticatedSafe, safe_bag::SafeContents};
 use pkcs12_builder::{
     Pkcs12Builder, add_friendly_name_attr, add_key_id_attr,
-    asn1_utils::{get_auth_safes, get_key_and_cert, get_safe_bags},
+    asn1_utils::parse_pkcs12,
     mac_data_builder::MacDataBuilder,
     supported_algs::{EncryptionAlgorithm, MacAlgorithm as BuilderMac},
 };
@@ -94,6 +97,9 @@ fn cmd_create(mut args: args::CreateArgs) -> Result<()> {
 
     let mut key_attrs = SetOfVec::new();
     add_key_id_attr(&mut key_attrs, &key_id)?;
+    if let Some(ref name) = friendly_name {
+        add_friendly_name_attr(&mut key_attrs, name)?;
+    }
 
     // Build the MAC data builder
     let mut mac_builder = MacDataBuilder::new(mac_alg);
@@ -167,21 +173,14 @@ fn cmd_inspect(mut args: args::InspectArgs) -> Result<()> {
         None => prompt_password("Enter PKCS #12 password: ")?,
     };
 
-    match get_key_and_cert(&pfx_der, &password) {
+    match parse_pkcs12(&pfx_der, &password) {
         Ok(contents) => {
             println!("PKCS #12 file parsed successfully.");
-            println!(
-                "  Subject : {}",
-                contents.certificate.tbs_certificate().subject()
-            );
-            println!(
-                "  Issuer  : {}",
-                contents.certificate.tbs_certificate().issuer()
-            );
-            println!(
-                "  Serial  : {}",
-                contents.certificate.tbs_certificate().serial_number()
-            );
+            let ee_cert = Certificate::from_der(&contents.certificate.der)
+                .map_err(|e| Error::General(format!("failed to parse certificate: {e}")))?;
+            println!("  Subject : {}", ee_cert.tbs_certificate().subject());
+            println!("  Issuer  : {}", ee_cert.tbs_certificate().issuer());
+            println!("  Serial  : {}", ee_cert.tbs_certificate().serial_number());
             if let Some(ref key_id) = contents.key_id {
                 println!(
                     "  Key ID  : {}",
@@ -201,13 +200,17 @@ fn cmd_inspect(mut args: args::InspectArgs) -> Result<()> {
                     "  Chain   : {} additional certificate(s)",
                     contents.additional_certificates.len()
                 );
-                for (i, ca_cert) in contents.additional_certificates.iter().enumerate() {
-                    println!(
-                        "    [{}] Subject: {}",
-                        i + 1,
-                        ca_cert.tbs_certificate().subject()
-                    );
-                    println!("        Issuer : {}", ca_cert.tbs_certificate().issuer());
+                for (i, ca) in contents.additional_certificates.iter().enumerate() {
+                    if let Ok(ca_cert) = Certificate::from_der(&ca.der) {
+                        println!(
+                            "    [{}] Subject: {}",
+                            i + 1,
+                            ca_cert.tbs_certificate().subject()
+                        );
+                        println!("        Issuer : {}", ca_cert.tbs_certificate().issuer());
+                    } else {
+                        println!("    [{}] (could not parse certificate)", i + 1);
+                    }
                 }
             }
         }
@@ -338,7 +341,12 @@ fn print_pfx_info(pfx_der: &[u8]) {
     }
 
     // Iterate auth safes to show encryption algorithms
-    let Ok(auth_safes) = get_auth_safes(&pfx.auth_safe.content) else {
+    let Ok(auth_safes_os) =
+        der::asn1::OctetString::from_der(&pfx.auth_safe.content.to_der().unwrap_or_default())
+    else {
+        return;
+    };
+    let Ok(auth_safes) = AuthenticatedSafe::from_der(auth_safes_os.as_bytes()) else {
         return;
     };
 
@@ -352,7 +360,9 @@ fn print_pfx_info(pfx_der: &[u8]) {
             print_enc_algorithm(&alg.oid, &alg.parameters);
             println!();
         } else if ci.content_type == ID_DATA
-            && let Ok(safe_bags) = get_safe_bags(&ci.content)
+            && let Ok(bags_os) =
+                der::asn1::OctetString::from_der(&ci.content.to_der().unwrap_or_default())
+            && let Ok(safe_bags) = SafeContents::from_der(bags_os.as_bytes())
         {
             for bag in &safe_bags {
                 if bag.bag_id == pkcs12::PKCS_12_PKCS8_KEY_BAG_OID

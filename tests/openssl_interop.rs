@@ -2,7 +2,7 @@
 //!
 //! Two directions are tested:
 //!   1. Rust builds a PFX  → OpenSSL parses it (`openssl pkcs12 -noout`)
-//!   2. OpenSSL builds a PFX → Rust parses it (`get_key_and_cert`)
+//!   2. OpenSSL builds a PFX → Rust parses it (`parse_pkcs12`)
 
 use std::process::Command;
 use std::sync::OnceLock;
@@ -15,7 +15,7 @@ use x509_cert::Certificate;
 use der::asn1::SetOfVec;
 use pkcs12_builder::{
     Pkcs12Builder, add_friendly_name_attr, add_key_id_attr,
-    asn1_utils::get_key_and_cert,
+    asn1_utils::parse_pkcs12,
     mac_data_builder::MacDataBuilder,
     supported_algs::{EncryptionAlgorithm, MacAlgorithm},
 };
@@ -518,14 +518,15 @@ fn openssl_builds_rust_reads() {
         key_pem_path.to_str().unwrap(),
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert failed");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 failed");
 
     assert!(
         !contents.key_der.is_empty(),
         "recovered key must not be empty"
     );
 
-    let subject = contents.certificate.tbs_certificate().subject().to_string();
+    let recovered_cert = Certificate::from_der(&contents.certificate.der).unwrap();
+    let subject = recovered_cert.tbs_certificate().subject().to_string();
     assert!(
         subject.contains("openssl-builds-rust-reads"),
         "unexpected subject: {subject}"
@@ -544,7 +545,7 @@ fn wrong_password_returns_error() {
         Pbkdf2Prf::HmacWithSha256,
         MacAlgorithm::HmacSha256,
     );
-    assert!(get_key_and_cert(&p12, "wrong-password").is_err());
+    assert!(parse_pkcs12(&p12, "wrong-password").is_err());
 }
 
 // ---------------------------------------------------------------------------
@@ -564,6 +565,7 @@ fn rust_friendly_name_openssl_reads() {
 
     let mut key_attrs = SetOfVec::new();
     add_key_id_attr(&mut key_attrs, &[0x01, 0x02, 0x03]).unwrap();
+    add_friendly_name_attr(&mut key_attrs, friendly).unwrap();
 
     let mut mac_builder = MacDataBuilder::new(MacAlgorithm::HmacSha256);
     mac_builder.iterations(Some(2048)).unwrap();
@@ -616,10 +618,15 @@ fn rust_friendly_name_openssl_reads() {
     );
 
     // Verify the Rust parser recovers the friendly name
-    let contents = get_key_and_cert(&p12, PASSWORD).expect("get_key_and_cert with friendly name");
+    let contents = parse_pkcs12(&p12, PASSWORD).expect("parse_pkcs12 with friendly name");
+    assert_eq!(
+        contents.certificate.friendly_name.as_deref(),
+        Some(friendly),
+        "cert friendly_name should round-trip"
+    );
     assert_eq!(
         contents.friendly_name.as_deref(),
         Some(friendly),
-        "friendly_name should round-trip"
+        "key friendly_name should round-trip"
     );
 }

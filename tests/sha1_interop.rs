@@ -12,13 +12,12 @@ use std::process::Command;
 use std::sync::LazyLock;
 
 use der::Decode;
-use der::Encode;
 use tempfile::TempDir;
 use x509_cert::Certificate;
 
 use pkcs12_builder::{
-    LegacyPbeAlgorithm, Pkcs12Builder, asn1_utils::get_key_and_cert,
-    mac_data_builder::MacDataBuilder, supported_algs::MacAlgorithm,
+    LegacyPbeAlgorithm, Pkcs12Builder, asn1_utils::parse_pkcs12, mac_data_builder::MacDataBuilder,
+    supported_algs::MacAlgorithm,
 };
 
 /// Cached detection of whether the system OpenSSL has the legacy provider.
@@ -179,10 +178,10 @@ fn openssl_sha1_mac_pbes2_rust_reads() {
         &[],
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert with SHA1 MAC");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with SHA1 MAC");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// MAC verification must fail with a wrong password.
@@ -199,7 +198,7 @@ fn openssl_sha1_mac_wrong_password_fails() {
         &[],
     );
 
-    let result = get_key_and_cert(&p12_bytes, "wrong-password");
+    let result = parse_pkcs12(&p12_bytes, "wrong-password");
     assert!(
         result.is_err(),
         "should fail with wrong password on SHA1 MAC P12"
@@ -224,10 +223,10 @@ fn openssl_legacy_3des_both_bags_rust_reads() {
         &[],
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert with 3DES PBE");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with 3DES PBE");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// Wrong password should fail on 3DES PBE.
@@ -244,7 +243,7 @@ fn openssl_legacy_3des_wrong_password_fails() {
         &[],
     );
 
-    let result = get_key_and_cert(&p12_bytes, "wrong-password");
+    let result = parse_pkcs12(&p12_bytes, "wrong-password");
     assert!(
         result.is_err(),
         "should fail with wrong password on 3DES PBE P12"
@@ -265,11 +264,10 @@ fn openssl_mixed_legacy_cert_pbes2_key_rust_reads() {
         &[],
     );
 
-    let contents =
-        get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert with mixed PBE/PBES2");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with mixed PBE/PBES2");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// Mixed: PBES2 (AES-256-CBC) for the cert bag, legacy 3DES PBE for the key bag.
@@ -286,11 +284,10 @@ fn openssl_mixed_pbes2_cert_legacy_key_rust_reads() {
         &[],
     );
 
-    let contents =
-        get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert with mixed PBES2/PBE");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with mixed PBES2/PBE");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// RC2-40-CBC for the cert bag, 3DES for the key bag (the historical OpenSSL default).
@@ -312,11 +309,11 @@ fn openssl_legacy_rc2_40_cert_3des_key_rust_reads() {
         &["-legacy"],
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD)
-        .expect("get_key_and_cert with RC2-40 cert / 3DES key");
+    let contents =
+        parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with RC2-40 cert / 3DES key");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// RC2-40-CBC for both key and cert bags.
@@ -337,11 +334,10 @@ fn openssl_legacy_rc2_40_both_bags_rust_reads() {
         &["-legacy"],
     );
 
-    let contents =
-        get_key_and_cert(&p12_bytes, PASSWORD).expect("get_key_and_cert with RC2-40 both bags");
+    let contents = parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with RC2-40 both bags");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// RC2-40 for the key bag, 3DES for the cert bag (reverse of the historical default).
@@ -362,11 +358,11 @@ fn openssl_legacy_3des_cert_rc2_40_key_rust_reads() {
         &["-legacy"],
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD)
-        .expect("get_key_and_cert with 3DES cert / RC2-40 key");
+    let contents =
+        parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with 3DES cert / RC2-40 key");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// RC2-40 cert bag with PBES2 AES-256 key bag.
@@ -387,11 +383,11 @@ fn openssl_legacy_rc2_40_cert_pbes2_key_rust_reads() {
         &["-legacy"],
     );
 
-    let contents = get_key_and_cert(&p12_bytes, PASSWORD)
-        .expect("get_key_and_cert with RC2-40 cert / AES key");
+    let contents =
+        parse_pkcs12(&p12_bytes, PASSWORD).expect("parse_pkcs12 with RC2-40 cert / AES key");
 
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// Wrong password must fail on RC2-40 PBE.
@@ -412,7 +408,7 @@ fn openssl_legacy_rc2_40_wrong_password_fails() {
         &["-legacy"],
     );
 
-    let result = get_key_and_cert(&p12_bytes, "wrong-password");
+    let result = parse_pkcs12(&p12_bytes, "wrong-password");
     assert!(
         result.is_err(),
         "should fail with wrong password on RC2-40 PBE P12"
@@ -520,9 +516,9 @@ fn rust_legacy_3des_roundtrip() {
     let cert = cert_from_der(&cert_der);
     let p12 = build_legacy_pfx(&cert, &key_der, LegacyPbeAlgorithm::ShaAnd3KeyTripleDesCbc);
 
-    let contents = get_key_and_cert(&p12, PASSWORD).expect("roundtrip 3DES");
+    let contents = parse_pkcs12(&p12, PASSWORD).expect("roundtrip 3DES");
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// Rust builds with RC2-128 PBE → Rust reads back successfully.
@@ -532,9 +528,9 @@ fn rust_legacy_rc2_128_roundtrip() {
     let cert = cert_from_der(&cert_der);
     let p12 = build_legacy_pfx(&cert, &key_der, LegacyPbeAlgorithm::ShaAnd128BitRc2Cbc);
 
-    let contents = get_key_and_cert(&p12, PASSWORD).expect("roundtrip RC2-128");
+    let contents = parse_pkcs12(&p12, PASSWORD).expect("roundtrip RC2-128");
     assert_eq!(*contents.key_der, key_der);
-    assert_eq!(contents.certificate.to_der().unwrap(), cert_der);
+    assert_eq!(contents.certificate.der, cert_der);
 }
 
 /// Wrong password must fail on Rust-built legacy 3DES P12.
@@ -544,7 +540,7 @@ fn rust_legacy_3des_wrong_password_fails() {
     let cert = cert_from_der(&cert_der);
     let p12 = build_legacy_pfx(&cert, &key_der, LegacyPbeAlgorithm::ShaAnd3KeyTripleDesCbc);
     assert!(
-        get_key_and_cert(&p12, "wrong-password").is_err(),
+        parse_pkcs12(&p12, "wrong-password").is_err(),
         "should fail with wrong password on Rust-built 3DES P12"
     );
 }
