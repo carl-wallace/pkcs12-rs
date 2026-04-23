@@ -13,7 +13,7 @@ use tempfile::TempDir;
 use x509_cert::Certificate;
 
 use der::asn1::SetOfVec;
-use pkcs12_builder::{
+use pkcs12::builder::{
     Pkcs12Builder, add_friendly_name_attr, add_key_id_attr,
     asn1_utils::parse_pkcs12,
     mac_data_builder::MacDataBuilder,

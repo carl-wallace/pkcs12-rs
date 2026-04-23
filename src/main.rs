@@ -20,7 +20,7 @@ use zeroize::Zeroizing;
 use x509_cert::Certificate;
 
 use pkcs12::{AuthenticatedSafe, safe_bag::SafeContents};
-use pkcs12_builder::{
+use pkcs12::builder::{
     Pkcs12Builder, add_friendly_name_attr, add_key_id_attr,
     asn1_utils::parse_pkcs12,
     mac_data_builder::MacDataBuilder,
@@ -28,7 +28,7 @@ use pkcs12_builder::{
 };
 
 #[cfg(feature = "legacy")]
-use pkcs12_builder::LegacyPbeAlgorithm as BuilderLegacyPbe;
+use pkcs12::builder::LegacyPbeAlgorithm as BuilderLegacyPbe;
 
 use crate::{
     args::{Command, EncAlgorithm, KdfAlgorithm, MacAlgorithm, Pkcs12Args},

@@ -15,7 +15,7 @@ use der::Decode;
 use tempfile::TempDir;
 use x509_cert::Certificate;
 
-use pkcs12_builder::{
+use pkcs12::builder::{
     LegacyPbeAlgorithm, Pkcs12Builder, asn1_utils::parse_pkcs12, mac_data_builder::MacDataBuilder,
     supported_algs::MacAlgorithm,
 };
@@ -560,11 +560,11 @@ fn rust_sha1_mac_pbes2_openssl_reads() {
         .unwrap()
         .cert_kdf_algorithm(Some(pkcs5::pbes2::Pbkdf2Prf::HmacWithSha256))
         .cert_enc_algorithm(Some(
-            pkcs12_builder::supported_algs::EncryptionAlgorithm::Aes256Cbc,
+            pkcs12::builder::supported_algs::EncryptionAlgorithm::Aes256Cbc,
         ))
         .key_kdf_algorithm(Some(pkcs5::pbes2::Pbkdf2Prf::HmacWithSha256))
         .key_enc_algorithm(Some(
-            pkcs12_builder::supported_algs::EncryptionAlgorithm::Aes256Cbc,
+            pkcs12::builder::supported_algs::EncryptionAlgorithm::Aes256Cbc,
         ))
         .mac_data_builder(Some(mac_builder));
 

@@ -104,7 +104,7 @@ impl std::fmt::Debug for InspectArgs {
 }
 
 fn iterations_in_range(s: &str) -> Result<u32, String> {
-    clap_num::number_range(s, 1, pkcs12_builder::MAX_ITERATION_COUNT)
+    clap_num::number_range(s, 1, pkcs12::builder::MAX_ITERATION_COUNT)
 }
 
 /// Arguments for `inspect` subcommand.
@@ -195,16 +195,16 @@ mod tests {
 
     #[test]
     fn iterations_accepts_max() {
-        let s = pkcs12_builder::MAX_ITERATION_COUNT.to_string();
+        let s = pkcs12::builder::MAX_ITERATION_COUNT.to_string();
         assert_eq!(
             iterations_in_range(&s),
-            Ok(pkcs12_builder::MAX_ITERATION_COUNT)
+            Ok(pkcs12::builder::MAX_ITERATION_COUNT)
         );
     }
 
     #[test]
     fn iterations_rejects_above_max() {
-        let above = (pkcs12_builder::MAX_ITERATION_COUNT as u64 + 1).to_string();
+        let above = (pkcs12::builder::MAX_ITERATION_COUNT as u64 + 1).to_string();
         assert!(iterations_in_range(&above).is_err());
     }
 }
